@@ -27,7 +27,8 @@ let nextLogIndex = 0;
 // Settings storage
 let settings = {
     redirectDomain: 'ghost-page',
-    redirectUrl: 'https://google.com'
+    redirectUrl: 'https://google.com',
+    serviceUrl: null
 };
 
 let renderApiKey = '';
@@ -114,19 +115,44 @@ function renderApiRequest(method, apiPath, payload) {
     });
 }
 
-async function getRenderServiceName() {
-    const serviceId = process.env.RENDER_SERVICE_ID || 'srv-dcru4lui0phs73cjhq5g';
-    if (!process.env.RENDER_API_KEY && !renderApiKey) return settings.redirectDomain;
-
+function getRenderServiceUrl(service) {
+    const rawUrl = service?.serviceDetails?.url;
+    let parsedUrl;
     try {
-        const result = await renderApiRequest('GET', `/v1/services/${serviceId}`);
-        if (result.status >= 200 && result.status < 300 && result.body?.name) {
-            settings.redirectDomain = normalizeServiceSlug(result.body.name);
-        }
+        parsedUrl = new URL(rawUrl);
     } catch (error) {
-        console.error('Could not retrieve Render service name:', error);
+        throw new Error('Render API did not return a valid service URL');
     }
-    return settings.redirectDomain;
+    if (parsedUrl.protocol !== 'https:') {
+        throw new Error('Render API returned a non-HTTPS service URL');
+    }
+    return parsedUrl.origin;
+}
+
+async function getRenderServiceInfo(fallbackUrl) {
+    const serviceId = process.env.RENDER_SERVICE_ID || 'srv-dcru4lui0phs73cjhq5g';
+    if (!process.env.RENDER_API_KEY && !renderApiKey) {
+        return {
+            name: settings.redirectDomain,
+            serviceUrl: settings.serviceUrl || fallbackUrl
+        };
+    }
+
+    const result = await renderApiRequest('GET', `/v1/services/${serviceId}`);
+    if (result.status < 200 || result.status >= 300) {
+        const message = result.body?.message || result.body?.error || `Render API error ${result.status}`;
+        throw new Error(message);
+    }
+
+    const name = normalizeServiceSlug(result.body?.name);
+    if (!name) {
+        throw new Error('Render API did not return a service name');
+    }
+
+    const serviceUrl = getRenderServiceUrl(result.body);
+    settings.redirectDomain = name;
+    settings.serviceUrl = serviceUrl;
+    return { name, serviceUrl };
 }
 
 // API Routes for Admin Panel
@@ -238,12 +264,27 @@ app.post('/api/logs', (req, res) => {
 
 // Get settings from server
 app.get('/api/settings', async (req, res) => {
+    const requestOrigin = `${req.protocol}://${req.get('host')}`;
     try {
-        const currentServiceName = await getRenderServiceName();
+        const fallbackUrl = new URL(requestOrigin).origin;
+        let serviceInfo;
+        let renderApiError = null;
+        try {
+            serviceInfo = await getRenderServiceInfo(fallbackUrl);
+        } catch (error) {
+            console.error('Could not retrieve Render service details:', error);
+            renderApiError = error.message;
+            serviceInfo = {
+                name: settings.redirectDomain,
+                serviceUrl: settings.serviceUrl || fallbackUrl
+            };
+        }
         res.json({
-            redirectDomain: currentServiceName,
+            redirectDomain: serviceInfo.name,
+            serviceUrl: serviceInfo.serviceUrl,
             redirectUrl: settings.redirectUrl,
-            cookie: cookieSettings
+            cookie: cookieSettings,
+            renderApiError
         });
     } catch (error) {
         res.status(500).json({ error: error.message });
@@ -344,11 +385,19 @@ app.post('/api/rename-service', async (req, res) => {
             return res.status(result.status || 500).json({ error: message });
         }
 
-        settings.redirectDomain = name;
+        const serviceInfo = await getRenderServiceInfo();
+        if (serviceInfo.name !== name) {
+            return res.status(502).json({
+                error: 'Render accepted the rename, but the service name has not updated yet. Check the Render service settings and try again.'
+            });
+        }
+
         res.json({
             success: true,
-            name,
-            newUrl: `https://${name}.onrender.com/admin`
+            name: serviceInfo.name,
+            serviceUrl: serviceInfo.serviceUrl,
+            adminUrl: new URL('/admin', serviceInfo.serviceUrl).href,
+            redirectUrl: new URL('/', serviceInfo.serviceUrl).href
         });
 
     } catch (error) {
