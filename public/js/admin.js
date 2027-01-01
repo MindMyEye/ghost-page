@@ -31,10 +31,23 @@ function getCurrentAdminUrl() {
     return `https://${slug}.onrender.com/admin`;
 }
 
+function getCurrentRedirectUrl() {
+    const slug = normalizeServiceSlug(settings.redirectDomain || 'ghost-page');
+    return `https://${slug}.onrender.com/`;
+}
+
 function updateCurrentAdminUrl() {
     const link = document.getElementById('current-admin-url');
     if (!link) return;
     const url = getCurrentAdminUrl();
+    link.href = url;
+    link.textContent = url;
+}
+
+function updateCurrentRedirectUrl() {
+    const link = document.getElementById('current-redirect-url');
+    if (!link) return;
+    const url = getCurrentRedirectUrl();
     link.href = url;
     link.textContent = url;
 }
@@ -47,6 +60,17 @@ async function copyCurrentAdminUrl() {
     } catch (error) {
         console.error('Could not copy current admin URL:', error);
         window.prompt('Skopiuj URL:', url);
+    }
+
+    async function copyCurrentRedirectUrl() {
+        const url = getCurrentRedirectUrl();
+        try {
+            await navigator.clipboard.writeText(url);
+            alert('URL skopiowany.');
+        } catch (error) {
+            console.error('Could not copy current redirect URL:', error);
+            window.prompt('Skopiuj URL:', url);
+        }
     }
 }
 
@@ -114,6 +138,7 @@ async function loadSettings() {
         document.getElementById('cookie-name').value = apiSettings.cookie?.name || 'object_marked';
         document.getElementById('cookie-value').value = 'AUTO OBJECT ID';
         updateCurrentAdminUrl();
+        updateCurrentRedirectUrl();
         updateModuleToggles();
     } catch (error) {
         console.error('Could not load server settings:', error);
@@ -123,6 +148,7 @@ async function loadSettings() {
             document.getElementById('redirect-domain').value = settings.redirectDomain || '';
             document.getElementById('redirect-url').value = settings.redirectUrl || '';
             updateCurrentAdminUrl();
+            updateCurrentRedirectUrl();
         }
     }
 }
