@@ -26,6 +26,30 @@ function normalizeServiceSlug(value) {
     return slug || 'ghost-page';
 }
 
+function getCurrentAdminUrl() {
+    const slug = normalizeServiceSlug(settings.redirectDomain || 'ghost-page');
+    return `https://${slug}.onrender.com/admin`;
+}
+
+function updateCurrentAdminUrl() {
+    const link = document.getElementById('current-admin-url');
+    if (!link) return;
+    const url = getCurrentAdminUrl();
+    link.href = url;
+    link.textContent = url;
+}
+
+async function copyCurrentAdminUrl() {
+    const url = getCurrentAdminUrl();
+    try {
+        await navigator.clipboard.writeText(url);
+        alert('URL skopiowany.');
+    } catch (error) {
+        console.error('Could not copy current admin URL:', error);
+        window.prompt('Skopiuj URL:', url);
+    }
+}
+
 // Initialize
 document.addEventListener('DOMContentLoaded', function() {
     loadSettings();
@@ -89,6 +113,7 @@ async function loadSettings() {
         document.getElementById('redirect-url').value = settings.redirectUrl;
         document.getElementById('cookie-name').value = apiSettings.cookie?.name || 'object_marked';
         document.getElementById('cookie-value').value = 'AUTO OBJECT ID';
+        updateCurrentAdminUrl();
         updateModuleToggles();
     } catch (error) {
         console.error('Could not load server settings:', error);
@@ -97,6 +122,7 @@ async function loadSettings() {
             settings = JSON.parse(saved);
             document.getElementById('redirect-domain').value = settings.redirectDomain || '';
             document.getElementById('redirect-url').value = settings.redirectUrl || '';
+            updateCurrentAdminUrl();
         }
     }
 }

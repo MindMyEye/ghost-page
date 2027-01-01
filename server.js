@@ -112,6 +112,21 @@ function renderApiRequest(method, apiPath, payload) {
     });
 }
 
+async function getRenderServiceName() {
+    const serviceId = process.env.RENDER_SERVICE_ID || 'srv-dcru4lui0phs73cjhq5g';
+    if (!process.env.RENDER_API_KEY) return settings.redirectDomain;
+
+    try {
+        const result = await renderApiRequest('GET', `/v1/services/${serviceId}`);
+        if (result.status >= 200 && result.status < 300 && result.body?.name) {
+            settings.redirectDomain = normalizeServiceSlug(result.body.name);
+        }
+    } catch (error) {
+        console.error('Could not retrieve Render service name:', error);
+    }
+    return settings.redirectDomain;
+}
+
 // API Routes for Admin Panel
 
 // Get all logs
@@ -220,10 +235,11 @@ app.post('/api/logs', (req, res) => {
 });
 
 // Get settings from server
-app.get('/api/settings', (req, res) => {
+app.get('/api/settings', async (req, res) => {
     try {
+        const currentServiceName = await getRenderServiceName();
         res.json({
-            redirectDomain: settings.redirectDomain,
+            redirectDomain: currentServiceName,
             redirectUrl: settings.redirectUrl,
             cookie: cookieSettings
         });
@@ -330,7 +346,7 @@ app.post('/api/rename-service', async (req, res) => {
         res.json({
             success: true,
             name,
-            newUrl: `https://${name}.onrender.com/admin/${name}`
+            newUrl: `https://${name}.onrender.com/admin`
         });
     } catch (error) {
         console.error('Render service rename failed:', error);
@@ -338,13 +354,8 @@ app.post('/api/rename-service', async (req, res) => {
     }
 });
 
-// Admin panel route - slug must match current service slug.
-app.get('/admin/:slug', (req, res) => {
-    const requestedSlug = normalizeServiceSlug(req.params.slug);
-    const currentSlug = normalizeServiceSlug(settings.redirectDomain || 'ghost-page');
-    if (!requestedSlug || requestedSlug !== currentSlug) {
-        return res.status(404).send('Not found');
-    }
+// Admin panel route.
+app.get('/admin', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 

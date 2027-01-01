@@ -87,8 +87,13 @@
         <div class="settings-panel">
             <h3 class="ascii-title"><span>Redirect Settings</span></h3>
             <div class="setting-group">
-                <label for="redirect-domain">Subdomain Name:</label>
+                <label for="redirect-domain">Render Service Name:</label>
                 <span class="ascii-input">[ <input type="text" id="redirect-domain" placeholder="example.com"> ]</span>
+            </div>
+            <div class="setting-group">
+                <label>Current Admin URL:</label>
+                <a id="current-admin-url" href="#" target="_blank" rel="noopener noreferrer">https://ghost-page.onrender.com/admin</a>
+                <button type="button" onclick="copyCurrentAdminUrl()">[ COPY URL ]</button>
             </div>
             <div class="setting-group">
                 <label for="redirect-url">Redirect URL:</label>
