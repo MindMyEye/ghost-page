@@ -15,6 +15,17 @@ let settings = {
 let logs = [];
 let currentLogIndex = 0;
 
+function normalizeServiceSlug(value) {
+    const slug = String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .replace(/-{2,}/g, '-');
+    return slug || 'ghost-page';
+}
+
 // Initialize
 document.addEventListener('DOMContentLoaded', function() {
     loadSettings();
@@ -90,15 +101,43 @@ async function loadSettings() {
     }
 }
 
+async function saveServerSettings(cookieSettings) {
+    const responses = await Promise.all([
+        fetch('/api/settings', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                redirectDomain: settings.redirectDomain,
+                redirectUrl: settings.redirectUrl,
+                cookie: cookieSettings
+            })
+        }),
+        fetch('/api/modules', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ modules })
+        })
+    ]);
+    for (const response of responses) {
+        if (!response.ok) {
+            throw new Error(`Settings save failed: ${response.status}`);
+        }
+    }
+}
+
 // Save settings to localStorage
 async function saveSettings() {
+    const previousSlug = normalizeServiceSlug(settings.redirectDomain || 'ghost-page');
+    const nextSlug = normalizeServiceSlug(document.getElementById('redirect-domain').value);
+    const slugChanged = nextSlug !== previousSlug;
+    let renameResult = null;
+
     modules[1] = true;
     modules[2] = true;
-    settings.redirectDomain = document.getElementById('redirect-domain').value;
+    settings.redirectDomain = nextSlug;
     settings.redirectUrl = document.getElementById('redirect-url').value || 'https://google.com';
     localStorage.setItem('ghost_page_settings', JSON.stringify(settings));
-    
-    // Save cookie settings for module 4
+
     const cookieSettings = {
         name: document.getElementById('cookie-name').value,
         value: 'AUTO OBJECT ID'
@@ -110,24 +149,35 @@ async function saveSettings() {
     }));
 
     try {
-        await Promise.all([
-            fetch('/api/settings', {
+        if (slugChanged) {
+            const renameResponse = await fetch('/api/rename-service', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    redirectDomain: settings.redirectDomain,
-                    redirectUrl: settings.redirectUrl,
-                    cookie: cookieSettings
-                })
-            }),
-            fetch('/api/modules', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ modules })
-            })
-        ]);
+                body: JSON.stringify({ name: nextSlug })
+            });
+            renameResult = await renameResponse.json();
+            if (!renameResponse.ok) {
+                throw new Error(renameResult.error || 'Render service rename failed');
+            }
+        }
+
+        await saveServerSettings(cookieSettings);
+
+        if (renameResult?.newUrl) {
+            alert(`Render service renamed. New admin URL: ${renameResult.newUrl}`);
+            window.location.href = renameResult.newUrl;
+        }
     } catch (error) {
+        if (renameResult?.newUrl) {
+            alert(`Service renamed, but settings save failed: ${error.message}`);
+            window.location.href = renameResult.newUrl;
+            return;
+        }
+        settings.redirectDomain = previousSlug;
+        document.getElementById('redirect-domain').value = previousSlug;
+        localStorage.setItem('ghost_page_settings', JSON.stringify(settings));
         console.error('Could not save settings to server:', error);
+        alert(error.message || 'Could not save settings');
     }
 }
 

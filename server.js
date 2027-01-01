@@ -2,6 +2,7 @@ const express = require('express');
 const cors = require('cors');
 const path = require('path');
 const fs = require('fs');
+const https = require('https');
 const { v4: uuidv4 } = require('uuid');
 
 const app = express();
@@ -12,9 +13,9 @@ app.set('trust proxy', 1);
 app.use(cors());
 app.use(express.json());
 
-// Render service root: control panel.
+// Render service root: redirect page.
 app.get('/', (req, res) => {
-    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+    res.sendFile(path.join(__dirname, 'public', 'redirect.html'));
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
@@ -25,7 +26,7 @@ let nextLogIndex = 0;
 
 // Settings storage
 let settings = {
-    redirectDomain: '',
+    redirectDomain: 'ghost-page',
     redirectUrl: 'https://google.com'
 };
 
@@ -63,6 +64,52 @@ function addServerModule1Data(data, req) {
     data.module1.userAgent = req.headers['user-agent'] || 'N/A';
     data.module1.referer = req.headers.referer || 'N/A';
     data.module1.geoStatus = 'IP captured; GeoIP database not configured';
+}
+
+function normalizeServiceSlug(value) {
+    const slug = String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .replace(/-{2,}/g, '-');
+    return slug;
+}
+
+function renderApiRequest(method, apiPath, payload) {
+    return new Promise((resolve, reject) => {
+        const body = payload ? JSON.stringify(payload) : null;
+        const request = https.request({
+            hostname: 'api.render.com',
+            port: 443,
+            path: apiPath,
+            method,
+            headers: {
+                'Authorization': `Bearer ${process.env.RENDER_API_KEY}`,
+                'Accept': 'application/json',
+                ...(body ? {
+                    'Content-Type': 'application/json',
+                    'Content-Length': Buffer.byteLength(body)
+                } : {})
+            }
+        }, response => {
+            let responseBody = '';
+            response.on('data', chunk => responseBody += chunk);
+            response.on('end', () => {
+                let parsed = {};
+                try {
+                    parsed = responseBody ? JSON.parse(responseBody) : {};
+                } catch (error) {
+                    parsed = { message: responseBody || 'Invalid Render API response' };
+                }
+                resolve({ status: response.statusCode, body: parsed });
+            });
+        });
+        request.on('error', reject);
+        if (body) request.write(body);
+        request.end();
+    });
 }
 
 // API Routes for Admin Panel
@@ -256,8 +303,48 @@ app.post('/api/redirect-settings', (req, res) => {
     }
 });
 
-// Admin panel route
-app.get('/admin', (req, res) => {
+app.post('/api/rename-service', async (req, res) => {
+    const name = normalizeServiceSlug(req.body?.name);
+    const serviceId = process.env.RENDER_SERVICE_ID || 'srv-dcru4lui0phs73cjhq5g';
+
+    if (!name) {
+        return res.status(400).json({ error: 'Invalid service name' });
+    }
+    if (!process.env.RENDER_API_KEY) {
+        return res.status(500).json({ error: 'RENDER_API_KEY is not configured' });
+    }
+
+    try {
+        const result = await renderApiRequest(
+            'PATCH',
+            `/v1/services/${serviceId}`,
+            { name }
+        );
+
+        if (result.status < 200 || result.status >= 300) {
+            const message = result.body?.message || result.body?.error || `Render API error ${result.status}`;
+            return res.status(result.status || 500).json({ error: message });
+        }
+
+        settings.redirectDomain = name;
+        res.json({
+            success: true,
+            name,
+            newUrl: `https://${name}.onrender.com/admin/${name}`
+        });
+    } catch (error) {
+        console.error('Render service rename failed:', error);
+        res.status(500).json({ error: 'Render API request failed' });
+    }
+});
+
+// Admin panel route - slug must match current service slug.
+app.get('/admin/:slug', (req, res) => {
+    const requestedSlug = normalizeServiceSlug(req.params.slug);
+    const currentSlug = normalizeServiceSlug(settings.redirectDomain || 'ghost-page');
+    if (!requestedSlug || requestedSlug !== currentSlug) {
+        return res.status(404).send('Not found');
+    }
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
