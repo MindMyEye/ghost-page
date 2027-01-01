@@ -9,7 +9,8 @@ let modules = {
 
 let settings = {
     redirectDomain: '',
-    redirectUrl: ''
+    redirectUrl: '',
+    serviceUrl: ''
 };
 
 let logs = [];
@@ -26,14 +27,25 @@ function normalizeServiceSlug(value) {
     return slug || 'ghost-page';
 }
 
+function getCurrentServiceOrigin() {
+    const candidate = settings.serviceUrl || window.location.origin;
+    try {
+        const url = new URL(candidate);
+        if (url.protocol === 'https:' || url.protocol === 'http:') {
+            return url.origin;
+        }
+    } catch (error) {
+        console.error('Invalid Render service URL:', error);
+    }
+    return window.location.origin;
+}
+
 function getCurrentAdminUrl() {
-    const slug = normalizeServiceSlug(settings.redirectDomain || 'ghost-page');
-    return `https://${slug}.onrender.com/admin`;
+    return `${getCurrentServiceOrigin()}/admin`;
 }
 
 function getCurrentRedirectUrl() {
-    const slug = normalizeServiceSlug(settings.redirectDomain || 'ghost-page');
-    return `https://${slug}.onrender.com/`;
+    return `${getCurrentServiceOrigin()}/`;
 }
 
 function updateCurrentAdminUrl() {
@@ -61,16 +73,16 @@ async function copyCurrentAdminUrl() {
         console.error('Could not copy current admin URL:', error);
         window.prompt('Skopiuj URL:', url);
     }
+}
 
-    async function copyCurrentRedirectUrl() {
-        const url = getCurrentRedirectUrl();
-        try {
-            await navigator.clipboard.writeText(url);
-            alert('URL skopiowany.');
-        } catch (error) {
-            console.error('Could not copy current redirect URL:', error);
-            window.prompt('Skopiuj URL:', url);
-        }
+async function copyCurrentRedirectUrl() {
+    const url = getCurrentRedirectUrl();
+    try {
+        await navigator.clipboard.writeText(url);
+        alert('URL skopiowany.');
+    } catch (error) {
+        console.error('Could not copy current redirect URL:', error);
+        window.prompt('Skopiuj URL:', url);
     }
 }
 
@@ -130,8 +142,12 @@ async function loadSettings() {
         const apiModules = await modulesResponse.json();
         settings = {
             redirectDomain: apiSettings.redirectDomain || '',
-            redirectUrl: apiSettings.redirectUrl || 'https://google.com'
+            redirectUrl: apiSettings.redirectUrl || 'https://google.com',
+            serviceUrl: apiSettings.serviceUrl || window.location.origin
         };
+        if (apiSettings.renderApiError) {
+            console.error('Could not retrieve Render service details:', apiSettings.renderApiError);
+        }
         modules = { ...modules, ...apiModules, 1: true, 2: true };
         document.getElementById('redirect-domain').value = settings.redirectDomain;
         document.getElementById('redirect-url').value = settings.redirectUrl;
@@ -145,6 +161,7 @@ async function loadSettings() {
         const saved = localStorage.getItem('ghost_page_settings');
         if (saved) {
             settings = JSON.parse(saved);
+            settings.serviceUrl = window.location.origin;
             document.getElementById('redirect-domain').value = settings.redirectDomain || '';
             document.getElementById('redirect-url').value = settings.redirectUrl || '';
             updateCurrentAdminUrl();
@@ -229,14 +246,21 @@ async function saveSettings() {
 
         await saveServerSettings(cookieSettings);
 
-        if (renameResult?.newUrl) {
-            alert(`Render service renamed. New admin URL: ${renameResult.newUrl}`);
-            window.location.href = renameResult.newUrl;
+        if (renameResult?.adminUrl) {
+            settings.redirectDomain = renameResult.name;
+            settings.serviceUrl = renameResult.serviceUrl;
+            updateCurrentAdminUrl();
+            updateCurrentRedirectUrl();
+            localStorage.setItem('ghost_page_settings', JSON.stringify(settings));
+            alert(`Render service renamed. Current admin URL: ${renameResult.adminUrl}`);
+            if (renameResult.adminUrl !== window.location.href) {
+                window.location.href = renameResult.adminUrl;
+            }
         }
     } catch (error) {
-        if (renameResult?.newUrl) {
+        if (renameResult?.adminUrl) {
             alert(`Service renamed, but settings save failed: ${error.message}`);
-            window.location.href = renameResult.newUrl;
+            window.location.href = renameResult.adminUrl;
             return;
         }
         settings.redirectDomain = previousSlug;
