@@ -30,6 +30,8 @@ let settings = {
     redirectUrl: 'https://google.com'
 };
 
+let renderApiKey = '';
+
 let cookieSettings = {
     name: 'object_marked',
     value: 'AUTO OBJECT ID'
@@ -86,7 +88,7 @@ function renderApiRequest(method, apiPath, payload) {
             path: apiPath,
             method,
             headers: {
-                'Authorization': `Bearer ${process.env.RENDER_API_KEY}`,
+                'Authorization': `Bearer ${process.env.RENDER_API_KEY || renderApiKey}`,
                 'Accept': 'application/json',
                 ...(body ? {
                     'Content-Type': 'application/json',
@@ -114,7 +116,7 @@ function renderApiRequest(method, apiPath, payload) {
 
 async function getRenderServiceName() {
     const serviceId = process.env.RENDER_SERVICE_ID || 'srv-dcru4lui0phs73cjhq5g';
-    if (!process.env.RENDER_API_KEY) return settings.redirectDomain;
+    if (!process.env.RENDER_API_KEY && !renderApiKey) return settings.redirectDomain;
 
     try {
         const result = await renderApiRequest('GET', `/v1/services/${serviceId}`);
@@ -326,7 +328,7 @@ app.post('/api/rename-service', async (req, res) => {
     if (!name) {
         return res.status(400).json({ error: 'Invalid service name' });
     }
-    if (!process.env.RENDER_API_KEY) {
+    if (!process.env.RENDER_API_KEY && !renderApiKey) {
         return res.status(500).json({ error: 'RENDER_API_KEY is not configured' });
     }
 
@@ -348,10 +350,20 @@ app.post('/api/rename-service', async (req, res) => {
             name,
             newUrl: `https://${name}.onrender.com/admin`
         });
+
     } catch (error) {
         console.error('Render service rename failed:', error);
         res.status(500).json({ error: 'Render API request failed' });
     }
+});
+
+app.post('/api/connect-api-key', (req, res) => {
+    const apiKey = String(req.body?.apiKey || '').trim();
+    if (!apiKey) {
+        return res.status(400).json({ error: 'API key is required' });
+    }
+    renderApiKey = apiKey;
+    res.json({ success: true });
 });
 
 // Admin panel route.

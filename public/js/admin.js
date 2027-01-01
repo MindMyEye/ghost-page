@@ -183,6 +183,7 @@ async function saveSettings() {
     const nextSlug = normalizeServiceSlug(document.getElementById('redirect-domain').value);
     const slugChanged = nextSlug !== previousSlug;
     let renameResult = null;
+    const apiKey = document.getElementById('render-api-key').value.trim();
 
     modules[1] = true;
     modules[2] = true;
@@ -201,6 +202,19 @@ async function saveSettings() {
     }));
 
     try {
+        if (apiKey) {
+            const connectResponse = await fetch('/api/connect-api-key', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ apiKey })
+            });
+            const connectResult = await connectResponse.json();
+            if (!connectResponse.ok) {
+                throw new Error(connectResult.error || 'Could not connect API key');
+            }
+            document.getElementById('render-api-key').value = '';
+        }
+
         if (slugChanged) {
             const renameResponse = await fetch('/api/rename-service', {
                 method: 'POST',
