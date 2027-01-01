@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: ghost-page
+    runtime: node
+    buildCommand: npm ci
+    startCommand: npm start
+    healthCheckPath: /api/settings
+    envVars:
+      - key: NODE_VERSION
+        value: 20

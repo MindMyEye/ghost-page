@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ghost_Page - Admin Panel</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1 class="ascii-title"><span>Ghost_Page CONTROL PANEL</span></h1>
+        </div>
+
+        <!-- Module Switches -->
+        <div class="modules-container">
+            <!-- Module 1 -->
+            <div class="module" id="module1">
+                <div class="module-spacer">---- ALWAYS ON ----</div>
+                <div class="module-description">HARDWARE</div>
+                <div class="module-info">
+                    <div class="description">Zbiera dane o urządzeniu i przeglądarce</div>
+                    <div class="settings">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Module 2 -->
+            <div class="module" id="module2">
+                <div class="module-spacer">---- ALWAYS ON ----</div>
+                <div class="module-description">COOKIES</div>
+                <div class="module-info">
+                    <div class="description">Dump cookies, localStorage, sessionStorage, XSS PROBE</div>
+                    <div class="settings">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Module 3 -->
+            <div class="module" id="module3">
+                <button class="module-toggle" type="button" onclick="toggleModule(3)">
+                    [<span id="toggle-module3">OFF</span>]
+                </button>
+                <div class="module-description">CREDENTIALS</div>
+                <div class="module-info">
+                    <div class="description">    Fake credentials spammer</div>
+                    <div class="settings">
+                        <span id="action-module3" class="ascii-action" onclick="toggleModule(3)">[ ENABLE MODULE 3 ]</span>
+                        <div id="module3-credentials" style="display:none;">
+                            <label>Login:</label>
+                            <span class="ascii-input">[ <input type="text" id="fake-login" placeholder="Username"> ]</span>
+                            <label>Password:</label>
+                            <span class="ascii-input">[ <input type="password" id="fake-password" placeholder="Password"> ]</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Module 4 -->
+            <div class="module" id="module4">
+                <button class="module-toggle" type="button" onclick="toggleModule(4)">
+                    [<span id="toggle-module4">OFF</span>]
+                </button>
+                <div class="module-description">COOKIE</div>
+                <div class="module-info">
+                    <div class="description">Check cookie on redirect</div>
+                    <div class="settings">
+                        <span id="action-module4" class="ascii-action" onclick="toggleModule(4)">[ ENABLE MODULE 4 ]</span>
+                        <div id="module4-cookie-settings" style="display:none;">
+                            <label>Cookie Name:</label>
+                            <span class="ascii-input">[ <input type="text" id="cookie-name" value="object_marked" placeholder="Cookie name"> ]</span>
+                            <label>Cookie Value:</label>
+                            <span class="ascii-input">[ <input type="text" id="cookie-value" value="AUTO OBJECT ID" readonly> ]</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Separator -->
+        <div class="separator">
+            <h2 class="ascii-title"><span>ADMIN PANEL</span></h2>
+        </div>
+
+        <!-- Settings -->
+        <div class="settings-panel">
+            <h3 class="ascii-title"><span>Redirect Settings</span></h3>
+            <div class="setting-group">
+                <label for="redirect-domain">Subdomain Name:</label>
+                <span class="ascii-input">[ <input type="text" id="redirect-domain" placeholder="example.com"> ]</span>
+            </div>
+            <div class="setting-group">
+                <label for="redirect-url">Redirect URL:</label>
+                <span class="ascii-input">[ <input type="url" id="redirect-url" placeholder="https://example.com"> ]</span>
+            </div>
+            <button onclick="saveSettings()">[ SAVE SETTINGS ]</button>
+        </div>
+
+        <!-- Logs -->
+        <div class="logs-panel">
+            <h3 class="ascii-title"><span>LOGS</span></h3>
+            <div id="logs-container" class="logs">
+                <div class="log-entry" data-index="0">
+                    <span class="log-id">[OBJECT 000]</span>
+                    <span class="log-content">Click to view details...</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Details Panel -->
+        <div id="details-panel" class="details-panel" style="display:none;">
+            <h3 class="ascii-title"><span>DETAILS</span></h3>
+            <div id="details-content"></div>
+        </div>
+    </div>
+
+    <script src="js/admin.js"></script>
+</body>
+</html>
