@@ -489,7 +489,7 @@
             collectedData.module2 = data;
             
             // Add XSS probe extraction results if available
-            if (probe.xssCookieExtracted) {
+            if (xssProbe.xssCookieExtracted) {
                 data.xssCookieExtracted = window.__ghost_cookie_list || null;
                 delete window.__ghost_cookie_list;
                 delete window.__ghost_local_storage;
